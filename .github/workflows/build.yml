@@ -9,6 +9,8 @@ jobs:
   build:
     runs-on: macos-15
     timeout-minutes: 45
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout
@@ -53,3 +55,13 @@ jobs:
           path: artifacts/FlowFeed-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish IPA as release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" artifacts/FlowFeed-unsigned.ipa \
+            --title "FlowFeed build ${GITHUB_RUN_NUMBER}" \
+            --notes "Unsigned IPA, sign it locally before installing." \
+            --prerelease
