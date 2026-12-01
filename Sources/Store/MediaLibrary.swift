@@ -70,6 +70,7 @@ final class MediaLibrary: ObservableObject {
     }
 
     func rescan() {
+        adoptLooseFiles()
         let keys: Set<URLResourceKey> = [.contentModificationDateKey, .isRegularFileKey]
         let files = (try? fileManager.contentsOfDirectory(
             at: mediaDirectory,
@@ -99,6 +100,31 @@ final class MediaLibrary: ObservableObject {
 
         if discovered.contains(where: { $0.kind == .video }) {
             loadDurations()
+        }
+    }
+
+    private func adoptLooseFiles() {
+        let docs = MediaItem.documentsURL
+        let keys: Set<URLResourceKey> = [.isRegularFileKey]
+        guard let entries = try? fileManager.contentsOfDirectory(
+            at: docs,
+            includingPropertiesForKeys: Array(keys),
+            options: [.skipsHiddenFiles]
+        ) else {
+            return
+        }
+
+        for url in entries {
+            guard (try? url.resourceValues(forKeys: keys))?.isRegularFile ?? false else { continue }
+            let ext = url.pathExtension.lowercased()
+            guard let type = UTType(filenameExtension: ext),
+                  type.conforms(to: .movie) || type.conforms(to: .image)
+            else {
+                continue
+            }
+            let destination = mediaDirectory.appendingPathComponent(url.lastPathComponent)
+            if fileManager.fileExists(atPath: destination.path) { continue }
+            try? fileManager.moveItem(at: url, to: destination)
         }
     }
 
